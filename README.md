@@ -15,34 +15,42 @@ Constrain Operator for Inferential Models is a simple tool for pre and pos proce
 
 ## Usage
 
-To start using COIM, import into your code the operator class, which orquestrates the constrains, and define an instance of it.
+### Worked example: predicting Iris petal measurements
 
-```
-from COIM import ConstrainOperator
-operator=ConstrainOperator()
-```
+Run [the complete example](examples/iris_regression.py) from the project root
+in a Python 3.10+ virtual environment:
 
-To add a new constrain, use the _add\_rule_ method from ConstrainOperator class.
-
-```
-from COIM import SomeConstrain
-contraint_some_rule=SomeConstrain(**parameters)
-operator.add_rule(contraint_some_rule)
+```sh
+python -m pip install -e . scikit-learn
+python examples/iris_regression.py
 ```
 
-Each constrain will require their own specific set of parameters, refer to section _Available constrains_ to know each of them. However, all constrains receive the parameter "labels", which is a list with the new names to be used on the encoded columns, and a parameter "precision", which indicates the precision for dataset validation (default to 1e-10).
+The example uses the [Iris dataset bundled with scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_iris.html).
+The original measurements are in centimetres. Suppose a report needs petal
+length and width in both centimetres and millimetres. We derive the two
+millimetre columns and register a `MulScalar` rule for each conversion.
 
-Then you can encode your dataframe to use the new corrected variables to feed your model.
+The operator applies rules in the order you pass them to `add_rule`.
+Use `labels` to name the encoded columns and `precision` to set the tolerance
+for validating each rule (default `1e-10`). Call `encode_dataframe` before
+fitting and `decode_dataframe` on the predictions and their errors.
 
-```encoded_df=operator.encode_dataframe(df)```
+We reserve every fifth flower for testing (30 of 150 rows). On the other
+120 rows, we fit a line per target using sepal length as the predictor and
+Python's `statistics.linear_regression`. The baseline fits all four targets.
+COIM encodes the training targets into two columns, then decodes predictions
+and training residual root mean square errors back into both units.
 
-After running your model, you can regenerate the data in the original format, decoding the acquired values and errors.
+| Held-out mean absolute error | Direct | COIM |
+| --- | ---: | ---: |
+| Petal length (cm) | 0.8218 | 0.8218 |
+| Petal width (cm) | 0.4228 | 0.4228 |
 
-```decoded_df, decoded_errors=operator.decode_dataframe(predicted_df, errors)```
-
-That will yield the predictions for the original variables as if they had been fed to the model themselves, but with rather more consistent results.
-
-Also, the errors for these corrected variables will be adjusted according to their mathematical rules.
+The two unit conversions halve the number of fits while preserving the
+predictions. Ordinary least squares already scales linearly with the target,
+so we expect equal accuracy here. COIM also checks the conversion rules
+before fitting and keeps the reported units consistent when decoding.
+The training residual errors describe fit quality, not prediction intervals.
 
 ## Available constrains
 
